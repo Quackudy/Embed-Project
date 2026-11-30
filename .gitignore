@@ -1,0 +1,28 @@
+# Local credentials
+/esp32/NetpieBridge/config.h
+/website/config.json
+
+# IDE state and generated firmware builds
+.metadata/
+Debug/
+Release/
+build/
+*.launch
+*.o
+*.d
+*.elf
+*.bin
+*.map
+*.list
+*.su
+*.cyclo
+__pycache__/
+
+# Local originals and installers
+/archive/
+/tools/
+
+# Temporary design tooling output
+/.impeccable/hook.cache.json
+/.impeccable/questions/
+/.impeccable/review/

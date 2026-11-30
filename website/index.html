@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Night light</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="vendor/paho-mqtt-1.1.0.min.js" defer></script>
+  <script src="app.js" type="module"></script>
+</head>
+<body>
+  <header class="page-header">
+    <div><h1>Night light</h1><p>Room light, operating mode, and manual control.</p></div>
+    <p id="connection" class="connection" role="status">Not connected</p>
+  </header>
+  <main>
+    <aside aria-labelledby="connect-heading">
+      <h2 id="connect-heading">Connect to NETPIE</h2>
+      <p>Use the website device’s credentials. Keep the ESP32 device in the same NETPIE group.</p>
+      <form id="connect-form">
+        <label for="client-id">Website Client ID</label>
+        <input id="client-id" name="client-id" required autocomplete="off" spellcheck="false">
+        <label for="token">Token</label>
+        <input id="token" name="token" type="password" required autocomplete="off">
+        <label for="secret">Secret</label>
+        <input id="secret" name="secret" type="password" required autocomplete="off">
+        <button id="connect-button" type="submit" class="primary">Connect</button>
+        <button id="disconnect-button" type="button" hidden>Disconnect</button>
+      </form>
+      <p class="hint">Load credentials from config.json or enter them here. This page doesn’t save form entries.</p>
+      <a href="https://portal.netpie.io/" target="_blank" rel="noopener noreferrer">Open NETPIE Portal</a>
+    </aside>
+    <div class="workspace">
+      <section aria-labelledby="state-heading">
+        <div class="section-heading"><h2 id="state-heading">Your light</h2><span id="freshness">Waiting for connection</span></div>
+        <dl class="readings">
+          <div><dt>Red LED</dt><dd id="light-state">Unknown</dd></div>
+          <div><dt>Reported mode</dt><dd id="mode-state">Unknown</dd></div>
+          <div><dt>Physical button</dt><dd id="button-state">Unknown</dd></div>
+          <div><dt>Last report</dt><dd id="last-report">No data yet</dd></div>
+        </dl>
+      </section>
+      <section aria-labelledby="mode-heading">
+        <h2 id="mode-heading">Choose a mode</h2>
+        <div class="button-row" role="group" aria-label="Operating mode">
+          <button id="auto" type="button" aria-pressed="false" disabled>Auto</button>
+          <button id="manual" type="button" aria-pressed="false" disabled>Manual</button>
+        </div>
+        <p id="mode-help">Connect and wait for a live report to change modes.</p>
+        <div class="button-row" role="group" aria-label="Manual light control">
+          <button id="light-on" type="button" disabled>Turn on</button>
+          <button id="light-off" type="button" disabled>Turn off</button>
+        </div>
+        <p id="command-message" role="status" aria-live="polite">No commands sent.</p>
+      </section>
+      <section aria-labelledby="sensor-heading">
+        <div class="section-heading"><h2 id="sensor-heading">Room light</h2><span id="sensor-value">No reading</span></div>
+        <meter id="light-meter" min="0" max="4095" value="0" aria-label="Relative room light level" hidden></meter>
+        <p class="hint">A lower reading means darker surroundings. This is a relative sensor reading, not lux.</p>
+      </section>
+      <p id="page-error" class="error" role="alert" hidden></p>
+    </div>
+  </main>
+  <footer>Live board readings via NETPIE. Controls wait for the STM32’s confirmation.</footer>
+</body>
+</html>
