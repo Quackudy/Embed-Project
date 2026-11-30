@@ -22,7 +22,5 @@ __pycache__/
 /archive/
 /tools/
 
-# Temporary design tooling output
-/.impeccable/hook.cache.json
-/.impeccable/questions/
-/.impeccable/review/
+# Local design tooling files
+/.impeccable/
