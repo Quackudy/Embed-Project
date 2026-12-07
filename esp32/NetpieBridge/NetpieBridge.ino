@@ -15,10 +15,10 @@
 constexpr const char *COMMAND_TOPIC = "@msg/nightlight/command";
 constexpr const char *STATUS_TOPIC = "@msg/nightlight/status";
 constexpr const char *REPLY_TOPIC = "@msg/nightlight/reply";
-HardwareSerial stm32(1);
+HardwareSerial stm32(1); // UART ไป STM32
 esp_mqtt_client_handle_t mqtt = nullptr;
 volatile bool brokerConnected = false;
-QueueHandle_t commandQueue;
+QueueHandle_t commandQueue; // ส่ง cmd จาก MQTT callback มาให้ loop
 struct Command { byte payload[16]; unsigned int length; };
 int commandSubscription = -1;
 char uartLine[128];
@@ -35,6 +35,7 @@ bool clockStarted = false;
 volatile bool publishNextStatus = true;
 
 bool readPercent(const byte *payload, unsigned int length, unsigned int &index, unsigned int &value) {
+  // ใช้อ่าน brightness, color (ไม่เกิน 3 หลักและค่าไม่เกิน 100)
   const unsigned int start = index;
   value = 0;
   while (index < length && payload[index] >= '0' && payload[index] <= '9') {
@@ -45,6 +46,7 @@ bool readPercent(const byte *payload, unsigned int length, unsigned int &index, 
 }
 
 bool allowedCommand(const byte *payload, unsigned int length) {
+  // เช็กรูปแบบ cmd ก่อนส่งไป STM32
   const char *commands[] = {"MODE AUTO", "MODE MANUAL", "POWER 0", "POWER 1"};
   for (const char *command : commands) {
     if (length == strlen(command) && memcmp(payload, command, length) == 0) return true;
@@ -71,6 +73,7 @@ void onCommand(char *topic, byte *payload, unsigned int length) {
     esp_mqtt_client_publish(mqtt, REPLY_TOPIC, error, 0, 0, false);
     return;
   }
+  // เติม \n ให้ STM32 รู้ว่าจบ cmd แล้วรอ reply ก่อนส่งตัวถัดไป
   stm32.write(payload, length);
   stm32.write('\n');
   awaitingReply = true;
@@ -78,6 +81,7 @@ void onCommand(char *topic, byte *payload, unsigned int length) {
 }
 
 void handleUartLine(const char *line) {
+  // แยก status (Mode=...) กับ reply (OK / ERR)
   if (strncmp(line, "Mode=", 5) == 0) {
     if (millis() - lastSerialReportAt >= 5000) {
       Serial0.println(line);
@@ -85,6 +89,7 @@ void handleUartLine(const char *line) {
     }
     hasStatus = true;
     lastStatusAt = millis();
+    // ส่ง status ขึ้น NETPIE ทุก 1 วิ จะได้ไม่ spam
     if (brokerConnected &&
         (publishNextStatus || millis() - lastPublishedAt >= 1000)) {
       if (esp_mqtt_client_publish(mqtt, STATUS_TOPIC, line, 0, 0, false) >= 0) {
@@ -95,12 +100,13 @@ void handleUartLine(const char *line) {
   } else if (awaitingReply && (strcmp(line, "OK") == 0 || strncmp(line, "ERR ", 4) == 0)) {
     if (brokerConnected) esp_mqtt_client_publish(mqtt, REPLY_TOPIC, line, 0, 0, false);
     awaitingReply = false;
-    // Publish the next status even if its state is unchanged.
+    // หลังได้ reply ให้ส่ง status รอบถัดไปเลย ถึงค่าจะเหมือนเดิม
     publishNextStatus = true;
   }
 }
 
 void readStm32() {
+  // อ่าน UART ทีละ byte ตัดบรรทัดด้วย \n
   while (stm32.available() > 0) {
     const int value = stm32.read();
     if (value == '\n') {
@@ -111,6 +117,7 @@ void readStm32() {
       uartLength = 0;
       discardLine = false;
     } else if (value != '\r' && !discardLine) {
+      // ถ้าเจอ byte ที่พิมพ์ไม่ได้หรือ buffer เต็ม ให้ทิ้งทั้งบรรทัด
       if (value < 32 || value > 126 || uartLength >= sizeof(uartLine) - 1) discardLine = true;
       else uartLine[uartLength++] = static_cast<char>(value);
     }
@@ -120,13 +127,14 @@ void readStm32() {
 void onMqttEvent(void *, esp_event_base_t, int32_t eventId, void *data) {
   const auto event = static_cast<esp_mqtt_event_handle_t>(data);
   if (eventId == MQTT_EVENT_CONNECTED) {
-    commandSubscription = esp_mqtt_client_subscribe(mqtt, COMMAND_TOPIC, 0);
+    commandSubscription = esp_mqtt_client_subscribe(mqtt, COMMAND_TOPIC, 0); // not connect -> subscribe
     if (commandSubscription < 0) Serial0.println("NETPIE subscription failed");
   } else if (eventId == MQTT_EVENT_SUBSCRIBED && event->msg_id == commandSubscription) {
     if (event->error_handle && event->error_handle->error_type == MQTT_ERROR_TYPE_SUBSCRIBE_FAILED) {
       Serial0.println("NETPIE refused the command subscription; check device permissions.");
       return;
     }
+    // รอให้ NETPIE รับ subscribe ก่อน ค่อยถือว่า bridge พร้อม
     publishNextStatus = true;
     brokerConnected = true;
     Serial0.println("NETPIE connected");
@@ -142,6 +150,7 @@ void onMqttEvent(void *, esp_event_base_t, int32_t eventId, void *data) {
       esp_mqtt_client_publish(mqtt, REPLY_TOPIC, "ERR COMMAND", 0, 0, false);
       return;
     }
+    // copy cmd ลง queue ให้ loop เป็นคนส่ง UART
     Command command = {};
     command.length = event->data_len;
     memcpy(command.payload, event->data, command.length);
@@ -163,7 +172,7 @@ void setup() {
     Serial0.println("Fill in config.h credentials, then upload again.");
     return;
   }
-  commandQueue = xQueueCreate(1, sizeof(Command));
+  commandQueue = xQueueCreate(1, sizeof(Command)); // พัก cmd ได้ 1 ตัว
   if (!commandQueue) {
     Serial0.println("Could not allocate command queue; restart the ESP32.");
     return;
@@ -176,6 +185,7 @@ void setup() {
 
 void loop() {
   readStm32();
+  // รอ reply จาก STM32 ได้ 3 วิ ถ้าเกินให้ตอบ timeout
   if (awaitingReply && millis() - commandSentAt >= 3000) {
     if (brokerConnected)
       esp_mqtt_client_publish(mqtt, REPLY_TOPIC, "ERR STM32_TIMEOUT", 0, 0, false);
@@ -193,6 +203,7 @@ void loop() {
     return;
   }
   if (!clockStarted) {
+    // sync เวลาก่อนต่อ NETPIE เพื่อให้เช็ก TLS certificate ได้
     Serial0.println("Wi-Fi connected; starting clock sync.");
     configTime(0, 0, "pool.ntp.org", "time.google.com");
     clockStarted = true;
