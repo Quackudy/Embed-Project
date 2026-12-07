@@ -1,0 +1,19 @@
+[Unit]
+Description=Night light static website
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=network
+Group=network
+WorkingDirectory=/home/network/nightlight
+ExecStartPre=/usr/sbin/nginx -t -p /home/network/nightlight/ -c nginx.conf
+ExecStart=/usr/sbin/nginx -p /home/network/nightlight/ -c nginx.conf -g "daemon off;"
+ExecReload=/bin/kill -HUP $MAINPID
+KillSignal=SIGQUIT
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

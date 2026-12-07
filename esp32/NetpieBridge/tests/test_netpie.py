@@ -64,6 +64,22 @@ int main() {
   assert(messages.back() == "ERR MANUAL_REQUIRED");
   now += 3001;
   command("MODE AUTO"); assert(messages.back() == "ERR STM32_OFFLINE");
+  for (const char *s : {"BRIGHTNESS 0", "BRIGHTNESS 1", "BRIGHTNESS 25", "BRIGHTNESS 100"})
+    assert(allowedCommand((const byte *)s, strlen(s)));
+  for (const char *s : {"BRIGHTNESS ", "BRIGHTNESS -1", "BRIGHTNESS 101", "BRIGHTNESS 1000", "BRIGHTNESS 1x", "BRIGHTNESS 2 extra"})
+    assert(!allowedCommand((const byte *)s, strlen(s)));
+  now += 1;
+  handleUartLine("Mode=1 Button=RELEASED Light=100/4095 ADC=3995 LED=OFF Brightness=25");
+  command("BRIGHTNESS 100"); assert(awaitingReply);
+  assert(stm32.sent.find("BRIGHTNESS 100\n") != std::string::npos);
+  assert(sizeof(Command::payload) >= strlen("BRIGHTNESS 100"));
+  handleUartLine("OK");
+  for (const char *s : {"COLOR 0 0", "COLOR 0 100", "COLOR 100 0", "COLOR 25 50"})
+    assert(allowedCommand((const byte *)s, strlen(s)));
+  for (const char *s : {"COLOR ", "COLOR 1", "COLOR -1 5", "COLOR 100 1", "COLOR 50 51", "COLOR 101 0", "COLOR 0 1000", "COLOR 1 2 extra", "COLOR 1.5 2", "COLOR 1  2"})
+    assert(!allowedCommand((const byte *)s, strlen(s)));
+  command("COLOR 25 50"); assert(awaitingReply);
+  assert(stm32.sent.find("COLOR 25 50\n") != std::string::npos);
   puts("NETPIE handler tests passed");
 }
 '''

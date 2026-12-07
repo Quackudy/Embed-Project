@@ -2,9 +2,9 @@
 
 STM32 Nucleo-F411RE night light with a KY-018 light sensor, KY-004 mode button,
 and KY-016 LED. An ESP32-S3 connects the board to NETPIE; a local website displays
-the reported state and sends Auto/Manual and ON/OFF commands.
+the reported state and sends Auto/Manual, ON/OFF, brightness, and RGB ratio commands.
 
-RGB selection and brightness are the next planned feature; they are not implemented in this commit.
+Manual brightness (0–100%) and RGB color mixing are supported. Choose a spectrum point or set Red and Green percentages; Blue is the remainder.
 
 ## Layout
 
@@ -106,6 +106,69 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory website
 
 Open http://localhost:8000. Saved website credentials are readable by anyone who can access
 the server, so keep it bound to loopback for local use.
+
+## Brightness slider
+
+Upload the current STM32 project and `esp32/NetpieBridge/NetpieBridge.ino`, then hard-refresh
+http://localhost:8000. The KY-016 red channel stays on **PB4**; add green and blue as described below for RGB control.
+Choose **Manual**, move **Set brightness**, and release it to send one command.
+0% switches the light off; a higher setting switches it on at that brightness. Turn off preserves
+nonzero brightness; Turn on restores it (or 100% after a 0% setting).
+Auto mode uses full brightness when the light sensor calls for light. Returning to Manual
+restores its previous brightness setting. Settings reset to 100% on MCU restart.
+
+The board reports `Brightness=0` through `Brightness=100`. The page distinguishes the slider's
+requested value from **Board setting**, and confirms only after the board replies and reports
+the requested value. Old STM32 firmware still displays status but leaves the slider disabled.
+
+PWM uses **TIM3 channels 1/2/3 on PB4/PB5/PB0**, at 1 kHz with the current 84 MHz timer clock. Initialization
+uses CMSIS registers in the `InitLedPwm` user-code section; the IOC reserves the same PWM pin.
+Keep that user section when regenerating CubeMX code. PWM brightness is duty cycle, not a
+calibrated measurement of perceived brightness.
+
+## RGB spectrum and wiring
+
+Power off both boards before wiring. For a **common-cathode KY-016**, connect:
+
+| KY-016 signal | STM32 Nucleo-F411RE |
+|---|---|
+| R (red) | **PB4**, TIM3 channel 1 — existing wire |
+| G (green) | **PB5**, TIM3 channel 2 — add this wire |
+| B (blue) | **PB0**, TIM3 channel 3 — add this wire |
+| − / common cathode / GND | **GND** — keep the existing connection |
+
+**PB0 uses a zero and is different from PA0**, which remains connected to the light sensor.
+Use the module's printed labels rather than assuming a header order. This firmware expects
+active-high color channels and a common cathode. Do not connect the common pin to 5 V.
+Use the KY-016's per-channel current-limiting resistors; if your board has none, add a
+**330 Ω series resistor on each R/G/B signal** before connecting it to the MCU.
+
+Leave the sensor, button, and ESP32 wiring unchanged:
+
+| Connection | STM32 | ESP32-S3 |
+|---|---|---|
+| STM32 → ESP32 UART | PC6 (TX) | GPIO18 (RX) |
+| ESP32 → STM32 UART | PC7 (RX) | GPIO17 (TX) |
+| Common ground | GND | GND |
+
+Upload the updated STM32 firmware **and** `esp32/NetpieBridge/NetpieBridge.ino`, then
+hard-refresh the website. In **Auto or Manual**, choose a spectrum point or move Red and Green.
+Release to apply. The sliders enforce **R + G ≤ 100%** and calculate **B = 100 − R − G**.
+Increasing Red reduces Green if needed to keep the total at 100%. For example, R=25%,
+G=50% gives B=25%. Reduce Red first if you want to increase Green beyond its available share.
+
+The spectrum uses the same ratios as the sliders; Green is top-left, Blue bottom-left,
+and Red bottom-right. The preview is approximate, not a calibrated LED color measurement.
+Brightness scales all three channel duties; at 40% brightness and a 25/50/25 mix,
+red/green/blue PWM duties are 10%/20%/10%. Ratios represent shares of the mix, not
+three independent 0–100% channel sliders.
+
+Color is always selectable in either mode. Changes preserve power and brightness, including when the light is off. Auto uses the
+selected color at its usual 100% brightness when dark. Color and brightness reset to red
+(100/0/0) and 100% on MCU restart. The reported **Board mix** changes only after actual
+telemetry; older firmware without color fields leaves RGB controls disabled.
+
+Reference: [KY-016 manufacturer pinout and common cathode](https://joy-it.net/en/products/COM-KY016RGBLED).
 
 ## Checks
 

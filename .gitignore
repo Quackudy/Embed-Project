@@ -17,6 +17,7 @@ build/
 *.su
 *.cyclo
 __pycache__/
+.~lock.*#
 
 # Local originals and installers
 /archive/

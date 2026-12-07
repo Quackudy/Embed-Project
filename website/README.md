@@ -6,8 +6,8 @@ The page runs on your laptop. NETPIE relays commands and live reports over the i
 Local website ⇄ NETPIE ⇄ ESP32-S3 ⇄ STM32 ⇄ red LED / sensor / button
 ```
 
-This version includes Auto/Manual, red LED ON/OFF, light-sensor readings, and button state.
-Color and brightness were deferred. The existing STM32 firmware does not need changing.
+This version includes Auto/Manual, red LED ON/OFF, Manual brightness (0–100%), RGB ratio selection, light-sensor readings, and button state.
+Brightness and RGB require uploading the current STM32 firmware and ESP32 sketch.
 The website cannot fix a disconnected ESP32-to-STM32 command wire: a timeout is shown instead
 of pretending the light changed.
 
@@ -44,6 +44,8 @@ Keep the existing wiring and power both boards by USB:
 
 PC6 and PC7 are STM32 pin names, not Arduino D6/D7. The ESP32 pins labeled TX/RX are not used.
 Only use GPIO17/18 if exposed and unused on your board.
+For the LED, keep R → STM32 PB4 and common − → GND; add G → PB5 and B → PB0.
+See the [RGB wiring and resistor instructions](../README.md#rgb-spectrum-and-wiring).
 
 ## 3. Run the website locally
 
@@ -71,7 +73,10 @@ above for laptop-only use.
    ESP32 configuration, internet connection, and STM32 → ESP32 wiring.
 2. Click **Manual**. The reported mode changes only after the board confirms it.
 3. Click **Turn off**, then **Turn on**. Wait for confirmation between commands.
-4. Choose **Auto** and cover/uncover KY-018. Press KY-004 and check the mode updates on the page.
+4. In Manual, move the brightness slider and release it. Check **Board setting** follows after confirmation.
+   0% turns the LED off, and a nonzero value turns it on at that brightness.
+5. In either Auto or Manual, choose a spectrum point or adjust Red/Green. Verify Blue is the remainder and **Board mix** updates after confirmation.
+6. Choose **Auto** and cover/uncover KY-018. Press KY-004 and check the mode updates on the page.
 
 Without a board report for five seconds, readings are marked stale and controls are disabled.
 Sensor ADC errors appear as unavailable readings, not zero. The light scale is relative, not lux.
@@ -80,11 +85,11 @@ Sensor ADC errors appear as unavailable readings, not zero. The light scale is r
 
 | Topic | Publisher → receiver | Payload |
 |---|---|---|
-| `@msg/nightlight/command` | Website → ESP32 | `MODE AUTO`, `MODE MANUAL`, `POWER 0`, `POWER 1` |
-| `@msg/nightlight/status` | ESP32 → website | Original STM32 `Mode=... Button=... Light=... ADC=... LED=...` line |
+| `@msg/nightlight/command` | Website → ESP32 | `MODE AUTO`, `MODE MANUAL`, `POWER 0`, `POWER 1`, `BRIGHTNESS 0` through `BRIGHTNESS 100`, `COLOR R G` (0–100 each, R+G≤100) |
+| `@msg/nightlight/status` | ESP32 → website | STM32 `Mode=... Button=... Light=... ADC=... LED=... Brightness=... R=... G=... B=...` line |
 | `@msg/nightlight/reply` | ESP32 → website | `OK` or `ERR ...` |
 
-Commands are sent without retention, one at a time. Manual power is enforced by STM32.
+Commands are sent without retention, one at a time. Manual mode is required for power and brightness commands. Color editing is available in both Auto and Manual. Blue is computed on the board as 100−R−G. Color changes preserve power/brightness. Auto uses 100%; Manual retains its selected setting.
 The browser requires both an `OK` reply and matching reported state before showing confirmation.
 No shadow schema or NETPIE built-in dashboard is required for this live-only page.
 

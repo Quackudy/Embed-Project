@@ -95,7 +95,7 @@ Panels have square corners. Inputs and buttons use 6px corners and at least 44px
 
 Connect and the reported selected mode use filled blue buttons. Other actions use outlined buttons. Hover darkens filled buttons and tints outlined buttons; disabled controls have muted styling. Inputs retain visible labels; token and secret fields are masked. The relative room-light meter is hidden until a sensor reading exists.
 
-State selection follows telemetry. Commands show a waiting message until both acknowledgment and matching reported state arrive. Controls require a report less than five seconds old; manual power also requires Manual mode. Stale readings remain visible and explicitly labeled.
+State selection follows telemetry. Commands show a waiting message until both acknowledgment and matching reported state arrive. Controls require a report less than five seconds old; manual power and the brightness slider also require Manual mode. The slider sends on release and distinguishes its requested percentage from the reported board setting. Older firmware leaves unsupported controls unavailable. RGB remains selectable in Auto and Manual using a canvas spectrum plus keyboard-accessible native Red/Green sliders and a computed Blue output. Draft ratios and the approximate preview remain separate from Board mix telemetry. Stale readings remain visible and explicitly labeled.
 
 ## Do's and Don'ts
 

@@ -19,7 +19,7 @@ HardwareSerial stm32(1);
 esp_mqtt_client_handle_t mqtt = nullptr;
 volatile bool brokerConnected = false;
 QueueHandle_t commandQueue;
-struct Command { byte payload[12]; unsigned int length; };
+struct Command { byte payload[16]; unsigned int length; };
 int commandSubscription = -1;
 char uartLine[128];
 size_t uartLength = 0;
@@ -34,10 +34,29 @@ uint32_t lastNetworkReportAt = 0;
 bool clockStarted = false;
 volatile bool publishNextStatus = true;
 
+bool readPercent(const byte *payload, unsigned int length, unsigned int &index, unsigned int &value) {
+  const unsigned int start = index;
+  value = 0;
+  while (index < length && payload[index] >= '0' && payload[index] <= '9') {
+    if (index - start >= 3) return false;
+    value = value * 10U + payload[index++] - '0';
+  }
+  return index > start && value <= 100U;
+}
+
 bool allowedCommand(const byte *payload, unsigned int length) {
   const char *commands[] = {"MODE AUTO", "MODE MANUAL", "POWER 0", "POWER 1"};
   for (const char *command : commands) {
     if (length == strlen(command) && memcmp(payload, command, length) == 0) return true;
+  }
+  if (length >= 12U && length <= 14U && memcmp(payload, "BRIGHTNESS ", 11U) == 0) {
+    unsigned int index = 11, percent;
+    return readPercent(payload, length, index, percent) && index == length;
+  }
+  if (length >= 9U && length <= 13U && memcmp(payload, "COLOR ", 6U) == 0) {
+    unsigned int index = 6, r, g;
+    return readPercent(payload, length, index, r) && index < length && payload[index++] == ' ' &&
+           readPercent(payload, length, index, g) && index == length && r + g <= 100U;
   }
   return false;
 }

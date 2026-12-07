@@ -48,11 +48,20 @@ dt { color: var(--muted); font-size: .875rem; }
 dd { font-size: 1.125rem; font-weight: 600; margin: 4px 0 0; }
 .button-row { display: flex; gap: 12px; margin: 0 0 16px; }
 .button-row button { flex: 1; }
+.brightness-label { margin-top: 24px; }
+.brightness-label label { font-size: 1rem; }
+.brightness-label output { color: var(--blue); font-variant-numeric: tabular-nums; }
+input[type="range"] { padding: 0; margin: 0; border: 0; cursor: pointer; }
+input[type="range"]:disabled { cursor: not-allowed; }
 #mode-help { color: var(--muted); font-size: .875rem; }
 #command-message { min-height: 24px; margin-bottom: 0; }
 meter { display: block; width: 100%; height: 24px; margin: 0 0 12px; }
 meter::-webkit-meter-bar { background: var(--ground); border: 1px solid var(--line); border-radius: 4px; }
 meter::-webkit-meter-optimum-value { background: var(--blue); }
+#color-spectrum { display: block; width: 100%; max-width: 360px; height: auto; margin: 0 0 24px; touch-action: none; cursor: crosshair; }
+#color-spectrum[aria-disabled="true"] { cursor: not-allowed; opacity: .6; }
+#color-preview { display: inline-block; width: 48px; height: 24px; border: 1px solid var(--muted); border-radius: 4px; }
+#color-reported, #red-value, #green-value, #blue-value { font-variant-numeric: tabular-nums; }
 .error { color: var(--error); }
 #page-error { margin-top: 24px; }
 footer { max-width: 1120px; padding: 0 24px 32px; margin: auto; color: var(--muted); font-size: .875rem; }

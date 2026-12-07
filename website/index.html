@@ -34,7 +34,7 @@
       <section aria-labelledby="state-heading">
         <div class="section-heading"><h2 id="state-heading">Your light</h2><span id="freshness">Waiting for connection</span></div>
         <dl class="readings">
-          <div><dt>Red LED</dt><dd id="light-state">Unknown</dd></div>
+          <div><dt>RGB light</dt><dd id="light-state">Unknown</dd></div>
           <div><dt>Reported mode</dt><dd id="mode-state">Unknown</dd></div>
           <div><dt>Physical button</dt><dd id="button-state">Unknown</dd></div>
           <div><dt>Last report</dt><dd id="last-report">No data yet</dd></div>
@@ -51,7 +51,26 @@
           <button id="light-on" type="button" disabled>Turn on</button>
           <button id="light-off" type="button" disabled>Turn off</button>
         </div>
+        <div class="section-heading brightness-label">
+          <label for="brightness">Set brightness</label>
+          <output id="brightness-target" for="brightness">Unavailable</output>
+        </div>
+        <input id="brightness" type="range" min="0" max="100" step="1" value="100" disabled aria-describedby="brightness-help brightness-reported">
+        <p id="brightness-reported" class="hint">Board setting: unknown</p>
+        <p id="brightness-help" class="hint">In Manual, release the slider to apply. 0% turns the light off; higher values turn it on. Auto uses 100%.</p>
         <p id="command-message" role="status" aria-live="polite">No commands sent.</p>
+      </section>
+      <section aria-labelledby="color-heading">
+        <div class="section-heading"><h2 id="color-heading">Color mix</h2><span id="color-preview" aria-hidden="true"></span></div>
+        <p id="color-help" class="hint">Choose a point in the spectrum or adjust Red and Green. Blue fills the remainder so the total stays at 100%. Color is available in both modes.</p>
+        <canvas id="color-spectrum" width="320" height="200" role="img" aria-label="RGB ratio spectrum: green at top left, blue at bottom left, red at bottom right. Use the Red and Green sliders for keyboard control." aria-describedby="color-help" aria-disabled="true"></canvas>
+        <div class="section-heading"><label for="red-ratio">Red</label><output id="red-value" for="red-ratio">Unavailable</output></div>
+        <input id="red-ratio" type="range" min="0" max="100" step="1" value="100" disabled aria-describedby="color-help">
+        <div class="section-heading"><label for="green-ratio">Green</label><output id="green-value" for="green-ratio">Unavailable</output></div>
+        <input id="green-ratio" type="range" min="0" max="100" step="1" value="0" disabled aria-describedby="color-help">
+        <p>Blue (remaining): <output id="blue-value" for="red-ratio green-ratio">Unavailable</output></p>
+        <p id="color-reported" class="hint">Board mix: unknown</p>
+        <p id="color-message" role="status" aria-live="polite">Color commands wait for board confirmation.</p>
       </section>
       <section aria-labelledby="sensor-heading">
         <div class="section-heading"><h2 id="sensor-heading">Room light</h2><span id="sensor-value">No reading</span></div>
