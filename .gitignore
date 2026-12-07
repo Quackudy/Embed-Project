@@ -23,5 +23,15 @@ __pycache__/
 /archive/
 /tools/
 
+# Local reports, references, design notes, project photo, and deployment
+/docs/*.docx
+/docs/*.pdf
+/docs/reference/
+/DESIGN.md
+/PRODUCT.md
+/20261207_095456.webp
+/ORACLE_DEPLOYMENT.md
+/deploy/
+
 # Local design tooling files
 /.impeccable/

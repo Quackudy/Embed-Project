@@ -12,9 +12,6 @@ Manual brightness (0–100%) and RGB color mixing are supported. Choose a spectr
 stm32/PROJECT/          STM32CubeIDE project, firmware, IOC configuration, UART tests
 esp32/NetpieBridge/     ESP32-S3 Wi-Fi / NETPIE / UART bridge and handler tests
 website/               Local HTML/CSS/JavaScript control page and browser tests
-docs/reference/        Lab assignment, older NodeMCU tutorial, and example report
-PRODUCT.md             Product behavior and constraints
-DESIGN.md              Website design system
 archive/               Original project ZIP, kept locally and ignored by Git
 tools/                 Arduino IDE installer, kept locally and ignored by Git
 ```
