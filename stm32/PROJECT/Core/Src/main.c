@@ -34,7 +34,10 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define BUTTON_DEBOUNCE_MS  25U
-#define TELEMETRY_PERIOD_MS 100U
+#define TELEMETRY_PERIOD_MS 100U // ช่วงเวลาระหว่างการรายงานสถานะตามรอบ (จะได้ไม่ spam เฉยๆ)
+
+// 2 mode AUTO = 0, MANUAL = 1
+
 #define MODE_AUTO            0U
 #define MODE_MANUAL          1U
 
@@ -48,8 +51,8 @@
 /* Private variables ---------------------------------------------------------*/
 ADC_HandleTypeDef hadc1;
 
-UART_HandleTypeDef huart2;
-UART_HandleTypeDef huart6;
+UART_HandleTypeDef huart2; // for debug
+UART_HandleTypeDef huart6; // for ESP
 
 /* USER CODE BEGIN PV */
 static uint8_t rx_byte;
@@ -58,13 +61,15 @@ static uint8_t command_length;
 static uint8_t command_discard;
 static volatile uint8_t command_ready;
 #define DARK_RAW_IS_LOW  0U
+
+// threshold สำหรับ on/off LED ตอนนี้คือ 3800 
 #define LIGHT_ON_BELOW   3800U
 #define LIGHT_OFF_ABOVE  3800U
 
 static volatile uint32_t light_raw = 0U;
 static uint8_t light_on = 0U;
 static uint8_t brightness = 100U;
-static uint8_t red = 100U;
+static uint8_t red = 100U; // default คือ red
 static uint8_t green = 0U;
 static uint8_t mode = MODE_AUTO;
 static GPIO_PinState button_sample = GPIO_PIN_SET;
@@ -86,6 +91,7 @@ static void MX_USART6_UART_Init(void);
 /* USER CODE BEGIN 0 */
 static void ApplyLight(void)
 {
+  // คำนวณว่าแต่ละสี เปิดนานแค่ไหนในแต่ละรอบ PWM
   if (mode == MODE_MANUAL && brightness == 0U) light_on = 0U;
   const uint32_t level = light_on ? (mode == MODE_AUTO ? 100U : brightness) * 10U : 0U;
   TIM3->CCR1 = level * red / 100U;
@@ -95,6 +101,7 @@ static void ApplyLight(void)
 
 static void InitLedPwm(void)
 {
+  // เตรียมขา LED และเริ่มจับเวลา
   GPIO_InitTypeDef gpio = {0};
   gpio.Pin = LED_R_Pin | LED_G_Pin | LED_B_Pin;
   gpio.Mode = GPIO_MODE_AF_PP;
@@ -104,7 +111,7 @@ static void InitLedPwm(void)
   HAL_GPIO_Init(LED_R_GPIO_Port, &gpio);
   __HAL_RCC_TIM3_CLK_ENABLE();
   // APB1 is divided by two, so TIM3 runs at twice PCLK1 (84 MHz).
-  TIM3->PSC = HAL_RCC_GetPCLK1Freq() * 2U / 1000000U - 1U;
+  TIM3->PSC = HAL_RCC_GetPCLK1Freq() * 2U / 1000000U - 1U; // ทุกๆ 1 micro-sec
   TIM3->ARR = 999U;
   TIM3->CCR1 = 0U;
   TIM3->CCR2 = 0U;
@@ -119,6 +126,7 @@ static void InitLedPwm(void)
 
 static uint8_t ReadPercent(const char **input, uint8_t *result)
 {
+  // ใช้อ่าน brigtness, color (3 หลัก ) ไม่เกิน 100
   const char *start = *input;
   const char *p = start;
   unsigned int value = 0U;
@@ -135,6 +143,9 @@ static uint8_t ReadPercent(const char **input, uint8_t *result)
 
 static const char *ApplyCommand(const char *command)
 {
+  // apply cmd จาก ESP
+
+  // mode
   if (strcmp(command, "MODE AUTO") == 0)
   {
     mode = MODE_AUTO;
@@ -143,12 +154,14 @@ static const char *ApplyCommand(const char *command)
   {
     mode = MODE_MANUAL;
   }
+  // manual only สั่งเปิดปิดไฟ
   else if (strcmp(command, "POWER 0") == 0 || strcmp(command, "POWER 1") == 0)
   {
     if (mode != MODE_MANUAL) return "ERR MANUAL_REQUIRED\r\n";
     light_on = command[6] == '1';
     if (light_on && brightness == 0U) brightness = 100U;
   }
+  // ปรับความสว่าง
   else if (strncmp(command, "BRIGHTNESS ", 11U) == 0)
   {
     const char *value = command + 11U;
@@ -158,6 +171,7 @@ static const char *ApplyCommand(const char *command)
     brightness = percent;
     light_on = brightness > 0U;
   }
+  // ปรับสี
   else if (strncmp(command, "COLOR ", 6U) == 0)
   {
     const char *value = command + 6U;
@@ -178,6 +192,7 @@ static const char *ApplyCommand(const char *command)
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *uart)
 {
+  // รับ cmd จาก ESP32 ทีละ byte ตัดด้วย  \n
   if (uart->Instance != USART6) return;
 
   // shortcut: one queued command, wait for its reply before sending another.
@@ -205,6 +220,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *uart)
 
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *uart)
 {
+  // แจ้งข้อผิดพลาด
   if (uart->Instance != USART6) return;
   command_length = 0U;
   command_discard = 1U;
@@ -215,6 +231,7 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *uart)
 
 static uint8_t ProcessCommand(void)
 {
+  // หยิบคำสั่งจาก buffer มาทำในลูปหลัก / ตัวเรียก  apply command
   if (!command_ready) return 0U;
 
   char command[sizeof(command_line)];
@@ -231,6 +248,7 @@ static uint8_t ProcessCommand(void)
 
 static uint8_t UpdateButton(uint32_t now)
 {
+  // ปุ่มสลับ mode auto/manual
   const GPIO_PinState sample = HAL_GPIO_ReadPin(MODE_BUTTON_GPIO_Port, MODE_BUTTON_Pin);
 
   if (sample != button_sample)
@@ -254,6 +272,7 @@ static uint8_t UpdateButton(uint32_t now)
 
 static uint8_t ReadLight(uint32_t *light_level)
 {
+  // อ่าน adc -> แปลงเป็น ligth level
   if (HAL_ADC_Start(&hadc1) != HAL_OK)
   {
     return 0U;
@@ -324,8 +343,9 @@ int main(void)
     {
       last_report = now;
       uint32_t light_level = 0U;
-      const uint8_t light_valid = ReadLight(&light_level);
+      const uint8_t light_valid = ReadLight(&light_level); // อ่าน adc, light level
 
+      // ปรับไฟ mode ตาม threshold
       if (light_valid && mode == MODE_AUTO)
       {
         if (light_level < LIGHT_ON_BELOW)
@@ -340,7 +360,7 @@ int main(void)
 
       ApplyLight();
 
-      // Debug
+      // เอาไว้ Debug บน uart เฉยๆ + ส่งไปให้ ESP
       const char *button_status = button_stable == GPIO_PIN_RESET ? "PRESSED" : "RELEASED";
       const char *led_status = light_on ? "ON" : "OFF";
       char message[112];
